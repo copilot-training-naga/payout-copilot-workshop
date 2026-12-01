@@ -3,7 +3,9 @@ package com.payout.workshop.payout.fx;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -19,14 +21,28 @@ public class ConversionService {
             "GBP", new BigDecimal("0.79")
     );
 
+    private static final Map<String, Map<String, BigDecimal>> CONVERSION_RATES = buildConversionRates();
+
     public BigDecimal convert(BigDecimal amount, String fromCurrency, String toCurrency) {
         if (fromCurrency.equals(toCurrency)) {
             return amount;
         }
-        BigDecimal fromRate = rateFor(fromCurrency);
-        BigDecimal toRate = rateFor(toCurrency);
-        BigDecimal amountInUsd = amount.divide(fromRate, 10, RoundingMode.HALF_UP);
-        return amountInUsd.multiply(toRate).setScale(4, RoundingMode.HALF_UP);
+
+        rateFor(fromCurrency);
+        rateFor(toCurrency);
+        BigDecimal conversionRate = CONVERSION_RATES.get(fromCurrency).get(toCurrency);
+        return amount.multiply(conversionRate).setScale(4, RoundingMode.HALF_UP);
+    }
+
+    private static Map<String, Map<String, BigDecimal>> buildConversionRates() {
+        Map<String, Map<String, BigDecimal>> rates = new HashMap<>();
+        USD_RATES.forEach((fromCurrency, fromRate) -> {
+            Map<String, BigDecimal> ratesFromCurrency = new HashMap<>();
+            USD_RATES.forEach((toCurrency, toRate) ->
+                    ratesFromCurrency.put(toCurrency, toRate.divide(fromRate, MathContext.DECIMAL128)));
+            rates.put(fromCurrency, Map.copyOf(ratesFromCurrency));
+        });
+        return Map.copyOf(rates);
     }
 
     private BigDecimal rateFor(String currency) {
