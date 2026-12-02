@@ -2,6 +2,13 @@ package com.payout.workshop.payout.webhook;
 
 import org.springframework.stereotype.Component;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+
 /**
  * LAB TASK (Tier 1): implement HMAC-SHA256 verification of the raw webhook body
  * against the `Payout-Transmission-Sig` header, using WebhookProperties#getSecret().
@@ -22,7 +29,25 @@ public class SignatureVerifier {
     }
 
     public boolean verify(String rawBody, String signatureHeader) {
-        throw new UnsupportedOperationException(
-                "TODO(workshop): implement HMAC-SHA256 signature verification");
+        if (signatureHeader == null || signatureHeader.isBlank()) {
+            return false;
+        }
+
+        byte[] providedSignature;
+        try {
+            providedSignature = HexFormat.of().parseHex(signatureHeader.trim());
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(
+                    webhookProperties.getSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] expectedSignature = mac.doFinal(rawBody.getBytes(StandardCharsets.UTF_8));
+            return MessageDigest.isEqual(expectedSignature, providedSignature);
+        } catch (GeneralSecurityException exception) {
+            throw new IllegalStateException("Unable to verify webhook signature", exception);
+        }
     }
 }

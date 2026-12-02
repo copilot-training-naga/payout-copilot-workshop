@@ -2,6 +2,7 @@ package com.payout.workshop.payout.ledger;
 
 import com.payout.workshop.payout.fx.ConversionService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 
@@ -26,8 +27,14 @@ public class LedgerService {
         this.conversionService = conversionService;
     }
 
+    @Transactional
     public void creditAccount(String accountId, BigDecimal amount, String payoutCurrency) {
-        throw new UnsupportedOperationException(
-                "TODO(workshop): convert currency if needed and credit the account balance");
+        AccountBalance account = accountRepository.findByAccountId(accountId)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found: " + accountId));
+        BigDecimal creditedAmount = payoutCurrency.equals(account.getCurrency())
+                ? amount
+                : conversionService.convert(amount, payoutCurrency, account.getCurrency());
+        account.credit(creditedAmount);
+        accountRepository.save(account);
     }
 }
