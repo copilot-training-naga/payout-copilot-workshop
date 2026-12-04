@@ -25,7 +25,9 @@ public class ConversionService {
         }
         BigDecimal fromRate = rateFor(fromCurrency);
         BigDecimal toRate = rateFor(toCurrency);
-        BigDecimal amountInUsd = amount.divide(fromRate, 10, RoundingMode.HALF_UP);
+        BigDecimal amountInUsd = BigDecimal.ONE.equals(fromRate) && amount.scale() <= 10
+                ? amount
+                : amount.divide(fromRate, 10, RoundingMode.HALF_UP);
         return amountInUsd.multiply(toRate).setScale(4, RoundingMode.HALF_UP);
     }
 
