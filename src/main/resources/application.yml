@@ -3,6 +3,14 @@ spring:
     name: payout-webhook-service
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  task:
+    execution:
+      thread-name-prefix: payout-worker-
+      pool:
+        core-size: 8
+        max-size: 16
+        queue-capacity: 500
+        keep-alive: 60s
   datasource:
     url: jdbc:postgresql://localhost:5432/payout_workshop
     username: workshop
