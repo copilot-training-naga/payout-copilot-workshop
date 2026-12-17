@@ -1,5 +1,13 @@
 package com.payout.workshop.payout.webhook;
 
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,14 +23,40 @@ import org.springframework.stereotype.Component;
 @Component
 public class SignatureVerifier {
 
-    private final WebhookProperties webhookProperties;
+    private static final String ALGORITHM = "HmacSHA256";
+
+    private final SecretKeySpec secretKey;
+    private final ThreadLocal<Mac> macs;
 
     public SignatureVerifier(WebhookProperties webhookProperties) {
-        this.webhookProperties = webhookProperties;
+        this.secretKey = new SecretKeySpec(
+                webhookProperties.getSecret().getBytes(StandardCharsets.UTF_8), ALGORITHM);
+        this.macs = ThreadLocal.withInitial(this::newMac);
     }
 
     public boolean verify(String rawBody, String signatureHeader) {
-        throw new UnsupportedOperationException(
-                "TODO(workshop): implement HMAC-SHA256 signature verification");
+        if (signatureHeader == null || signatureHeader.isBlank()) {
+            return false;
+        }
+
+        byte[] suppliedDigest;
+        try {
+            suppliedDigest = HexFormat.of().parseHex(signatureHeader);
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+
+        byte[] expectedDigest = macs.get().doFinal(rawBody.getBytes(StandardCharsets.UTF_8));
+        return MessageDigest.isEqual(expectedDigest, suppliedDigest);
+    }
+
+    private Mac newMac() {
+        try {
+            Mac mac = Mac.getInstance(ALGORITHM);
+            mac.init(secretKey);
+            return mac;
+        } catch (GeneralSecurityException exception) {
+            throw new IllegalStateException("Unable to initialize webhook signature verifier", exception);
+        }
     }
 }
