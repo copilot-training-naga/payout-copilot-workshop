@@ -2,15 +2,15 @@ package com.payout.workshop.payout.webhook;
 
 import org.springframework.stereotype.Component;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+
 /**
- * LAB TASK (Tier 1): implement HMAC-SHA256 verification of the raw webhook body
- * against the `Payout-Transmission-Sig` header, using WebhookProperties#getSecret().
- *
- * Requirements (see .github/instructions/payout-webhook.instructions.md):
- *  - Use HMAC-SHA256 over the exact raw request body bytes.
- *  - Compare digests using a constant-time comparison (MessageDigest.isEqual),
- *    never String#equals or Arrays.equals.
- *  - Return false (do not throw) for a missing/blank signature header.
+ * Verifies the HMAC-SHA256 signature against the exact raw webhook body bytes.
  */
 @Component
 public class SignatureVerifier {
@@ -21,8 +21,20 @@ public class SignatureVerifier {
         this.webhookProperties = webhookProperties;
     }
 
-    public boolean verify(String rawBody, String signatureHeader) {
-        throw new UnsupportedOperationException(
-                "TODO(workshop): implement HMAC-SHA256 signature verification");
+    public boolean verify(byte[] rawBody, String signatureHeader) {
+        if (rawBody == null || signatureHeader == null || signatureHeader.isBlank()) {
+            return false;
+        }
+
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            byte[] secret = webhookProperties.getSecret().getBytes(StandardCharsets.UTF_8);
+            mac.init(new SecretKeySpec(secret, "HmacSHA256"));
+            byte[] expected = mac.doFinal(rawBody);
+            byte[] supplied = HexFormat.of().parseHex(signatureHeader.trim());
+            return MessageDigest.isEqual(expected, supplied);
+        } catch (GeneralSecurityException | IllegalArgumentException exception) {
+            return false;
+        }
     }
 }
