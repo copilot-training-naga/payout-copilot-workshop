@@ -9,16 +9,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
+
 /**
- * LAB TASK (Tier 1): wire signature verification + idempotency + async dispatch.
- *
- * Expected flow for POST /webhooks/payout-status:
- *  1. Reject with 401 if signatureVerifier.verify(rawBody, signature) is false.
- *  2. Parse rawBody into a PayoutWebhookPayload.
- *  3. If idempotencyService.tryAcquire(payload.eventId()) is false, return 200
- *     immediately (already processed/in-flight) without republishing.
- *  4. Otherwise publish a PayoutStatusReceivedEvent and return 200 within
- *     milliseconds - do not do ledger/FX work on this thread.
+ * Verifies and deduplicates webhook deliveries before dispatching them for
+ * asynchronous processing. The request bytes are reused for signature
+ * verification and JSON parsing without an intermediate String conversion.
  */
 @RestController
 public class WebhookController {
@@ -41,8 +37,17 @@ public class WebhookController {
     @PostMapping("/webhooks/payout-status")
     public ResponseEntity<Void> receivePayoutStatus(
             @RequestHeader(value = "Payout-Transmission-Sig", required = false) String signature,
-            @RequestBody String rawBody) throws Exception {
-        throw new UnsupportedOperationException(
-                "TODO(workshop): implement the webhook ingestion flow described above");
+            @RequestBody byte[] rawBody) throws IOException {
+        if (!signatureVerifier.verify(rawBody, signature)) {
+            return ResponseEntity.status(401).build();
+        }
+
+        PayoutWebhookPayload payload = objectMapper.readValue(rawBody, PayoutWebhookPayload.class);
+        if (!idempotencyService.tryAcquire(payload.eventId())) {
+            return ResponseEntity.ok().build();
+        }
+
+        eventPublisher.publishEvent(new PayoutStatusReceivedEvent(payload));
+        return ResponseEntity.ok().build();
     }
 }
