@@ -40,6 +40,14 @@ Run the repository readiness check after cloning:
 See [`docs/`](docs) for the facilitator guide, lab exercise guide, setup
 checklist, and [webhook diagrams](docs/webhook-diagrams.md).
 
+### Companion site font loading
+
+The companion site loads Google Fonts without blocking initial rendering:
+the font stylesheet starts with `media="print"` and switches to `all` when
+loaded. Existing fallback fonts render while it downloads; the requested font
+families, weights, and `display=swap` behavior are unchanged. A `<noscript>`
+stylesheet preserves custom fonts when JavaScript is disabled.
+
 ## Lab Exercise Path
 
 Mark an item complete by changing `[ ]` to `[x]` in this file. The `main`
